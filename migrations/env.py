@@ -24,6 +24,9 @@ from app.models.file import FileUpload
 from app.models.subscription import Subscription, SubscriptionPlan
 from app.models.notification import Notification
 from app.models.otp import OtpRecord
+from app.models.app_config import AppConfig
+from app.models.gig import Gig, GigBooking
+from app.models.delivery_submission import DeliverySubmission
 
 config = context.config
 

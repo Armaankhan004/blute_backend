@@ -1,7 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.v1 import auth, users, onboarding, files, gigs, app_config
+from app.api.v1.driver import auth as driver_auth, users as driver_users, onboarding as driver_onboarding, files as driver_files
+from app.api.v1.partner import auth as partner_auth, users as partner_users, onboarding as partner_onboarding, files as partner_files
+from app.api.v1 import gigs, app_config
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -18,10 +20,19 @@ app.add_middleware(
 )
 
 # Routes
-app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth"])
-app.include_router(users.router, prefix=f"{settings.API_V1_STR}/users", tags=["Users"])
-app.include_router(onboarding.router, prefix=f"{settings.API_V1_STR}/onboarding", tags=["Onboarding"])
-app.include_router(files.router, prefix=f"{settings.API_V1_STR}/files", tags=["Files"])
+# Driver Routes
+app.include_router(driver_auth.router, prefix=f"{settings.API_V1_STR}/driver/auth", tags=["Driver Auth"])
+app.include_router(driver_users.router, prefix=f"{settings.API_V1_STR}/driver/users", tags=["Driver Users"])
+app.include_router(driver_onboarding.router, prefix=f"{settings.API_V1_STR}/driver/onboarding", tags=["Driver Onboarding"])
+app.include_router(driver_files.router, prefix=f"{settings.API_V1_STR}/driver/files", tags=["Driver Files"])
+
+# Partner Routes
+app.include_router(partner_auth.router, prefix=f"{settings.API_V1_STR}/partner/auth", tags=["Partner Auth"])
+app.include_router(partner_users.router, prefix=f"{settings.API_V1_STR}/partner/users", tags=["Partner Users"])
+app.include_router(partner_onboarding.router, prefix=f"{settings.API_V1_STR}/partner/onboarding", tags=["Partner Onboarding"])
+app.include_router(partner_files.router, prefix=f"{settings.API_V1_STR}/partner/files", tags=["Partner Files"])
+
+# Global Routes
 app.include_router(gigs.router, prefix=f"{settings.API_V1_STR}/gigs", tags=["Gigs"])
 app.include_router(app_config.router, prefix=f"{settings.API_V1_STR}/config", tags=["Config"])
 
