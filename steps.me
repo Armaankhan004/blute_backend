@@ -1,0 +1,20 @@
+cd blute_backend && uvicorn app.main:app --reload
+
+http://127.0.0.1:8000/docs
+
+
+
+open -a TablePlus
+
+Name: Blute Local (or any name you prefer)
+Host: localhost
+Port: 5432
+User: habeebsait
+Password: postgres
+Database: blute_db
+
+
+To empty the entire database and recreate the tables (resetting it to a fresh state), I ran the following commands for you:
+
+alembic downgrade base (Drops all tables managed by migrations)
+alembic upgrade head (Recreates the tables with the latest schema)

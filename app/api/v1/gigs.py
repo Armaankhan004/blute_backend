@@ -1,4 +1,4 @@
-from typing import List, Any
+from typing import Any, List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,14 +14,66 @@ router = APIRouter()
 async def read_gigs(
     skip: int = 0,
     limit: int = 100,
+    search: Optional[str] = None,
+    platform: Optional[str] = None,
+    location: Optional[str] = None,
+    shift: Optional[str] = None,
+    min_earnings: Optional[int] = None,
+    max_earnings: Optional[int] = None,
+    sort_by: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """
-    Retrieve active gigs.
+    Retrieve active gigs with optional search, filtering, and sorting.
+    
+    Query Parameters:
+    - search: Search term for platform, title, or location
+    - platform: Filter by platform name
+    - location: Filter by location
+    - shift: Filter by shift (day or night)
+    - sort_by: Sort options - time_asc, time_desc, slots_available
     """
-    gigs = await gig_crud.get_active_gigs(db, skip=skip, limit=limit)
-    return gigs
+    # Use search and filter if any parameters provided
+    if search or platform or location or shift or sort_by:
+        gigs = await gig_crud.search_and_filter_gigs(
+            db,
+            search=search,
+            platform=platform,
+            location=location,
+            shift=shift,
+            min_earnings=min_earnings,
+            max_earnings=max_earnings,
+            sort_by=sort_by,
+            skip=skip,
+            limit=limit
+        )
+    else:
+        gigs = await gig_crud.get_active_gigs(db, skip=skip, limit=limit)
+    
+    # Get user's active bookings (only BOOKED status) to mark which gigs are already booked
+    user_bookings = await gig_crud.get_user_bookings(db, user_id=current_user.id, status="BOOKED")
+    booked_gig_ids = {booking.gig_id for booking in user_bookings}
+    
+    # Convert to response models and set is_booked flag
+    gig_responses = []
+    for gig in gigs:
+        gig_dict = GigResponse.model_validate(gig).model_dump()
+        gig_dict['is_booked_by_current_user'] = gig.id in booked_gig_ids
+        gig_responses.append(GigResponse(**gig_dict))
+    
+    return gig_responses
+
+@router.get("/locations", response_model=List[str])
+async def get_locations(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Get unique locations from active gigs.
+    """
+    locations = await gig_crud.get_unique_locations(db)
+    return locations
 
 @router.post("/", response_model=GigResponse)
 async def create_gig(
@@ -40,22 +92,46 @@ async def create_gig(
 @router.post("/{gig_id}/book", response_model=GigBookingResponse)
 async def book_gig(
     gig_id: UUID,
+    slot: str = None, # Optional query param
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """
     Book a gig for the current user.
     """
-    # Check if already booked
+    # Check if already booked (only active BOOKED status prevents rebooking)
     existing_booking = await gig_crud.get_booking_by_user_and_gig(db, user_id=current_user.id, gig_id=gig_id)
-    if existing_booking:
+    if existing_booking and existing_booking.status == "BOOKED":
          raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="You have already booked this gig",
         )
 
-    booking = await gig_crud.book_gig(db, gig_id=gig_id, user_id=current_user.id)
+    # Check for sufficient Blute Coins (Subscription + Earned)
+    total_coins = current_user.subscription_coins + current_user.earned_coins
+    if total_coins < 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Insufficient Blute Coins. Upgrade your plan or upload screenshots to earn more.",
+        )
+
+    # Deduct 1 Blute Coin - Prioritize Subscription Coins
+    if current_user.subscription_coins > 0:
+        current_user.subscription_coins -= 1
+    else:
+        current_user.earned_coins -= 1
+        
+    db.add(current_user)
+    
+    # Attempt to book
+    booking = await gig_crud.book_gig(db, gig_id=gig_id, user_id=current_user.id, slot=slot)
+    
     if not booking:
+        # If booking failed (e.g. full), allow implicit rollback or we should ideally manual rollback if session not closed
+        # But since we raise exception here, FastAPI/Starlette dependencies usually handle clean up.
+        # However, since book_gig commits inside, if it returns None it meant it didn't commit.
+        # But our local change to current_user is still in session.
+        # Raising HTTPException will cause the session to be closed/rolled back.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Gig not found or no slots available",

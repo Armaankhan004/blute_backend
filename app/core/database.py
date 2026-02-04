@@ -24,6 +24,7 @@ from app.models.subscription import Subscription, SubscriptionPlan
 from app.models.notification import Notification
 from app.models.otp import OtpRecord
 from app.models.gig import Gig, GigBooking
+from app.models.delivery_submission import DeliverySubmission
 
 async def get_db():
     async with SessionLocal() as session:

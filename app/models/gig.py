@@ -31,6 +31,7 @@ class GigBooking(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     gig_id = Column(UUID(as_uuid=True), ForeignKey("gigs.id"), nullable=False)
+    slot = Column(String, nullable=True) # Selected time slot (e.g., "5.00 PM")
     status = Column(String, default="BOOKED")  # BOOKED, CANCELLED, COMPLETED
     created_at = Column(DateTime, default=datetime.utcnow)
 

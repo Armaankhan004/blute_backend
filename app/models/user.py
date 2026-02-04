@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean
+from sqlalchemy import Column, String, Boolean, Integer
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 from app.core.database import Base
@@ -13,6 +13,10 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     phone_number = Column(String, unique=True, index=True, nullable=True)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
+    referral_code = Column(String(8), unique=True, index=True, nullable=False)
+    subscription_coins = Column(Integer, default=0)
+    earned_coins = Column(Integer, default=5) # Start with 5 earned coins as signup bonus
+    gigs_completed = Column(Integer, default=0)
     
     # Relationships
     profile = relationship("UserProfile", back_populates="user", uselist=False)

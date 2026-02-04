@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.core.config import settings
 from app.core.security import create_access_token, create_refresh_token
 from app.services.auth_service import auth_service
-from app.schemas.auth import RegisterRequest, LoginRequest, OtpRequest, OtpVerifyRequest
+from app.schemas.auth import RegisterRequest, LoginRequest, OtpRequest, OtpVerifyRequest, VerifyOtpResponse
 from app.schemas.core import Token, ResponseModel
 
 router = APIRouter()
@@ -52,7 +52,7 @@ async def request_otp(
     await otp_service.create_otp(db, data.phone_number)
     return {"message": "OTP sent successfully"}
 
-@router.post("/verify-otp", response_model=Token)
+@router.post("/verify-otp", response_model=VerifyOtpResponse)
 async def verify_otp(
     data: OtpVerifyRequest,
     db: AsyncSession = Depends(get_db)
@@ -66,19 +66,26 @@ async def verify_otp(
             detail="Invalid OTP or OTP expired",
         )
     
-    # 2. Find or Create User
-    # Check if user exists with this phone number
+    # 2. Check if user exists
     from app.crud import user as user_crud
-    user = await user_crud.user.get_by_phone(db, phone=data.phone_number)
+    existing_user = await user_crud.user.get_by_phone(db, phone=data.phone_number)
     
-    if not user:
-        # Create new user if not exists (Auto-registration flow)
-        # Or should we require registration? 
-        # For this app, let's auto-register basic user or throw error?
-        # Let's assume auto-create for phone login convenience if that matches requirements.
-        # But wait, User model requires email? It's nullable in model.
+    user_exists = True
+    user = existing_user
+    
+    if not existing_user:
+        user_exists = False
+        # Create new user for phone login convenience
         from app.models.user import User
-        user = User(phone_number=data.phone_number, is_active=True, is_verified=True)
+        from app.crud.user import generate_referral_code
+        
+        referral_code = await generate_referral_code(db)
+        user = User(
+            phone_number=data.phone_number, 
+            is_active=True, 
+            is_verified=True,
+            referral_code=referral_code
+        )
         db.add(user)
         await db.commit()
         await db.refresh(user)
@@ -86,7 +93,9 @@ async def verify_otp(
     # 3. Generate Tokens
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return {
+        "exists": user_exists,
         "access_token": create_access_token(user.id, expires_delta=access_token_expires),
         "refresh_token": create_refresh_token(user.id),
         "token_type": "bearer",
+        "phone_number": data.phone_number
     }

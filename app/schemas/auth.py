@@ -19,3 +19,10 @@ class OtpVerifyRequest(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+class VerifyOtpResponse(BaseModel):
+    exists: bool
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    token_type: Optional[str] = None
+    phone_number: Optional[str] = None

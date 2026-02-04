@@ -18,9 +18,12 @@ class UserUpdate(UserBase):
 
 class UserResponse(UserBase):
     id: UUID
-    created_at: datetime
     updated_at: Optional[datetime]
     profile: Optional[ProfileResponse] = None
+    referral_code: str
+    subscription_coins: int = 0
+    earned_coins: int = 0
+    gigs_completed: int = 0
     # Avoid circular import issues by using forward ref or ignoring for now if not strictly needed in /me
     # But for completeness:
     # bookings: List[GigBookingResponse] = [] 

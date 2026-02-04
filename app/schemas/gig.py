@@ -9,7 +9,7 @@ class GigBase(BaseModel):
     description: Optional[str] = None
     earnings: Optional[str] = None
     location: Optional[str] = None
-    requirements: Optional[List[str]] = []
+    requirements: Optional[Any] = None
     start_time: datetime
     end_time: datetime
     total_slots: int
@@ -24,6 +24,7 @@ class GigUpdate(GigBase):
 class GigResponse(GigBase):
     id: UUID
     booked_slots: int
+    is_booked_by_current_user: bool = False
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
@@ -36,6 +37,7 @@ class GigBookingResponse(BaseModel):
     id: UUID
     user_id: UUID
     gig_id: UUID
+    slot: Optional[str] = None
     status: str
     created_at: datetime
     gig: Optional[GigResponse] = None
