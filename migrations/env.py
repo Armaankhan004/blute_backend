@@ -27,6 +27,7 @@ from app.models.otp import OtpRecord
 from app.models.app_config import AppConfig
 from app.models.gig import Gig, GigBooking
 from app.models.delivery_submission import DeliverySubmission
+from app.models.partner_id import PartnerID
 
 config = context.config
 

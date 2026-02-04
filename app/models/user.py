@@ -26,3 +26,4 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     files = relationship("FileUpload", back_populates="user")
     notifications = relationship("Notification", back_populates="user")
     bookings = relationship("GigBooking", back_populates="user")
+    partner_ids = relationship("PartnerID", back_populates="user")

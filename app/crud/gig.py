@@ -26,6 +26,7 @@ class CRUDGig(CRUDBase[Gig, GigCreate, GigUpdate]):
         platform: Optional[str] = None,
         location: Optional[str] = None,
         shift: Optional[str] = None,
+        date: Optional[str] = None,
         min_earnings: Optional[int] = None,
         max_earnings: Optional[int] = None,
         sort_by: Optional[str] = None,
@@ -55,6 +56,17 @@ class CRUDGig(CRUDBase[Gig, GigCreate, GigUpdate]):
         if location:
             query = query.filter(Gig.location.ilike(f"%{location}%"))
         
+        if date:
+            try:
+                filter_date = datetime.strptime(date, '%Y-%m-%d').date()
+                # Filter by start_time on that day (ignoring time)
+                # Since start_time is datetime, we can check date part or range
+                # Using range is often more index-friendly
+                next_day = filter_date + timedelta(days=1)
+                query = query.filter(Gig.start_time >= filter_date, Gig.start_time < next_day)
+            except ValueError:
+                pass # Ignore invalid date format
+
         # Execute query and get results
         query = query.offset(skip).limit(limit)
         result = await db.execute(query)

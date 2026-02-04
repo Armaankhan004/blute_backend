@@ -24,6 +24,10 @@ class UserResponse(UserBase):
     subscription_coins: int = 0
     earned_coins: int = 0
     gigs_completed: int = 0
+    monthly_gigs_count: int = 0
+    monthly_booked_count: int = 0
+    monthly_completed_count: int = 0
+    monthly_cancelled_count: int = 0
     # Avoid circular import issues by using forward ref or ignoring for now if not strictly needed in /me
     # But for completeness:
     # bookings: List[GigBookingResponse] = [] 
