@@ -23,8 +23,8 @@ class CRUDGig(CRUDBase[Gig, GigCreate, GigUpdate]):
         self,
         db: AsyncSession,
         search: Optional[str] = None,
-        platform: Optional[str] = None,
-        location: Optional[str] = None,
+        platform: Optional[List[str]] = None,
+        location: Optional[List[str]] = None,
         shift: Optional[str] = None,
         date: Optional[str] = None,
         min_earnings: Optional[int] = None,
@@ -48,13 +48,17 @@ class CRUDGig(CRUDBase[Gig, GigCreate, GigUpdate]):
                 )
             )
         
-        # Filter by platform
+        # Filter by platform (support list)
         if platform:
-            query = query.filter(Gig.platform.ilike(f"%{platform}%"))
+            # If platform is a list, use IN clause with ilike-ish logic?
+            # Creating OR conditions for case-insensitive matching
+            conditions = [Gig.platform.ilike(f"%{p}%") for p in platform]
+            query = query.filter(or_(*conditions))
         
-        # Filter by location
+        # Filter by location (support list)
         if location:
-            query = query.filter(Gig.location.ilike(f"%{location}%"))
+            conditions = [Gig.location.ilike(f"%{l}%") for l in location]
+            query = query.filter(or_(*conditions))
         
         if date:
             try:
@@ -139,6 +143,13 @@ class CRUDGig(CRUDBase[Gig, GigCreate, GigUpdate]):
         result = await db.execute(query)
         locations = [loc for loc in result.scalars().all() if loc]  # Filter out None/empty
         return sorted(locations)  # Return sorted list
+
+    async def get_unique_platforms(self, db: AsyncSession) -> List[str]:
+        """Get unique platforms from active gigs."""
+        query = select(Gig.platform).filter(Gig.is_active == True).distinct()
+        result = await db.execute(query)
+        platforms = [p for p in result.scalars().all() if p]
+        return sorted(platforms, key=lambda x: x.lower())
 
     async def get_booking_by_user_and_gig(self, db: AsyncSession, user_id: UUID, gig_id: UUID) -> Optional[GigBooking]:
         query = select(GigBooking).filter(GigBooking.user_id == user_id, GigBooking.gig_id == gig_id)

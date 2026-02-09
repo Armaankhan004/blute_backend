@@ -1,12 +1,12 @@
 from typing import Any, List, Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_db, get_current_user
+from app.crud.gig import gig as crud_gig
+from app.schemas.gig import GigResponse, GigCreate, GigUpdate, GigBookingResponse
+from app.core.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.schemas.gig import GigResponse, GigCreate, GigBookingResponse
-from app.crud.gig import gig as gig_crud
 
 router = APIRouter()
 
@@ -15,8 +15,8 @@ async def read_gigs(
     skip: int = 0,
     limit: int = 100,
     search: Optional[str] = None,
-    platform: Optional[str] = None,
-    location: Optional[str] = None,
+    platform: Optional[List[str]] = Query(None),
+    location: Optional[List[str]] = Query(None),
     shift: Optional[str] = None,
     date: Optional[str] = None,
     min_earnings: Optional[int] = None,
@@ -30,14 +30,14 @@ async def read_gigs(
     
     Query Parameters:
     - search: Search term for platform, title, or location
-    - platform: Filter by platform name
-    - location: Filter by location
+    - platform: Filter by platform name (can be multiple)
+    - location: Filter by location (can be multiple)
     - shift: Filter by shift (day or night)
     - sort_by: Sort options - time_asc, time_desc, slots_available
     """
     # Use search and filter if any parameters provided
     if search or platform or location or shift or sort_by:
-        gigs = await gig_crud.search_and_filter_gigs(
+        gigs = await crud_gig.search_and_filter_gigs(
             db,
             search=search,
             platform=platform,
@@ -51,10 +51,10 @@ async def read_gigs(
             limit=limit
         )
     else:
-        gigs = await gig_crud.get_active_gigs(db, skip=skip, limit=limit)
+        gigs = await crud_gig.get_active_gigs(db, skip=skip, limit=limit)
     
     # Get user's active bookings (only BOOKED status) to mark which gigs are already booked
-    user_bookings = await gig_crud.get_user_bookings(db, user_id=current_user.id, status="BOOKED")
+    user_bookings = await crud_gig.get_user_bookings(db, user_id=current_user.id, status="BOOKED")
     booked_gig_ids = {booking.gig_id for booking in user_bookings}
     
     # Convert to response models and set is_booked flag
@@ -66,6 +66,17 @@ async def read_gigs(
     
     return gig_responses
 
+@router.get("/platforms", response_model=List[str])
+async def get_platforms(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Get unique platforms from active gigs.
+    """
+    platforms = await crud_gig.get_unique_platforms(db)
+    return platforms
+
 @router.get("/locations", response_model=List[str])
 async def get_locations(
     db: AsyncSession = Depends(get_db),
@@ -74,7 +85,7 @@ async def get_locations(
     """
     Get unique locations from active gigs.
     """
-    locations = await gig_crud.get_unique_locations(db)
+    locations = await crud_gig.get_unique_locations(db)
     return locations
 
 @router.post("/", response_model=GigResponse)
@@ -84,11 +95,11 @@ async def create_gig(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """
-    Create a new gig. (Ideally restrict to admin in future)
+    Create a new crud_gig. (Ideally restrict to admin in future)
     """
     # For now, any authenticated user can create a gig for demo purposes
     # In real app, check for admin privileges
-    gig = await gig_crud.create(db, obj_in=gig_in)
+    gig = await crud_gig.create(db, obj_in=gig_in)
     return gig
 
 @router.post("/{gig_id}/book", response_model=GigBookingResponse)
@@ -102,7 +113,7 @@ async def book_gig(
     Book a gig for the current user.
     """
     # Check if already booked (only active BOOKED status prevents rebooking)
-    existing_booking = await gig_crud.get_booking_by_user_and_gig(db, user_id=current_user.id, gig_id=gig_id)
+    existing_booking = await crud_gig.get_booking_by_user_and_gig(db, user_id=current_user.id, gig_id=gig_id)
     if existing_booking and existing_booking.status == "BOOKED":
          raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -126,7 +137,7 @@ async def book_gig(
     db.add(current_user)
     
     # Attempt to book
-    booking = await gig_crud.book_gig(db, gig_id=gig_id, user_id=current_user.id, slot=slot)
+    booking = await crud_gig.book_gig(db, gig_id=gig_id, user_id=current_user.id, slot=slot)
     
     if not booking:
         # If booking failed (e.g. full), allow implicit rollback or we should ideally manual rollback if session not closed
@@ -148,5 +159,5 @@ async def read_my_bookings(
     """
     Retrieve current user's booked gigs.
     """
-    bookings = await gig_crud.get_user_bookings(db, user_id=current_user.id)
+    bookings = await crud_gig.get_user_bookings(db, user_id=current_user.id)
     return bookings
