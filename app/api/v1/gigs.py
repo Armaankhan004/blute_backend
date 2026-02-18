@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.gig import gig as crud_gig
 from app.schemas.gig import GigResponse, GigCreate, GigUpdate, GigBookingResponse
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import get_current_user, get_current_user_optional, get_db
 from app.models.user import User
 
 router = APIRouter()
@@ -23,7 +23,7 @@ async def read_gigs(
     max_earnings: Optional[int] = None,
     sort_by: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ) -> Any:
     """
     Retrieve active gigs with optional search, filtering, and sorting.
@@ -54,8 +54,10 @@ async def read_gigs(
         gigs = await crud_gig.get_active_gigs(db, skip=skip, limit=limit)
     
     # Get user's active bookings (only BOOKED status) to mark which gigs are already booked
-    user_bookings = await crud_gig.get_user_bookings(db, user_id=current_user.id, status="BOOKED")
-    booked_gig_ids = {booking.gig_id for booking in user_bookings}
+    booked_gig_ids = set()
+    if current_user:
+        user_bookings = await crud_gig.get_user_bookings(db, user_id=current_user.id, status="BOOKED")
+        booked_gig_ids = {booking.gig_id for booking in user_bookings}
     
     # Convert to response models and set is_booked flag
     gig_responses = []
@@ -69,7 +71,7 @@ async def read_gigs(
 @router.get("/platforms", response_model=List[str])
 async def get_platforms(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ) -> Any:
     """
     Get unique platforms from active gigs.
@@ -80,7 +82,7 @@ async def get_platforms(
 @router.get("/locations", response_model=List[str])
 async def get_locations(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ) -> Any:
     """
     Get unique locations from active gigs.
